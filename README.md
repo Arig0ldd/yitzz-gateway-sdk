@@ -1,13 +1,13 @@
-# SolExec Solana gRPC Gateway SDK
+# Yitzz Solana gRPC Gateway SDK
 
-Non-custodial, TLS-encrypted gRPC transaction routing gateway hosted in New York (`ny.solexec.xyz:50051`) for low-latency multi-region submission across 6 endpoints (`ny`, `slc`, `amsterdam`, `frankfurt`, `tokyo`, `global`, or concurrent `race` fan-out).
+Non-custodial, TLS-encrypted gRPC transaction routing gateway hosted in New York (`ny.yitzz.com:50051`) for low-latency multi-region submission across 6 endpoints (`ny`, `slc`, `amsterdam`, `frankfurt`, `tokyo`, `global`, or concurrent `race` fan-out).
 
-- **Self-Serve API Keys & Fixed SOL Plans:** [https://solexec.xyz](https://solexec.xyz)
-- **Support:** `support@solexec.xyz`
+- **Self-Serve API Keys & Fixed SOL Plans:** [https://yitzz.com](https://yitzz.com)
+- **Support:** `support@yitzz.com`
 
 ## Architecture & Security Model
 
-- **Endpoint:** `https://ny.solexec.xyz:50051` (TLS 1.3 via Let's Encrypt / WebPKI)
+- **Endpoint:** `https://ny.yitzz.com:50051` (TLS 1.3 via Let's Encrypt / WebPKI)
 - **Non-Custodial:** Clients sign all Solana transactions locally. Private keys never leave your infrastructure; only raw signed transaction wire bytes are transmitted over gRPC.
 - **Tip Requirement:** Include a transfer of at least 1,000 lamports (10,000+ recommended) to a compatible mainnet tip account inside your bundle payload.
 
@@ -61,9 +61,9 @@ Non-custodial, TLS-encrypted gRPC transaction routing gateway hosted in New York
 
         let tls = ClientTlsConfig::new()
             .with_webpki_roots()
-            .domain_name("ny.solexec.xyz");
+            .domain_name("ny.yitzz.com");
 
-        let channel = Channel::from_static("https://ny.solexec.xyz:50051")
+        let channel = Channel::from_static("https://ny.yitzz.com:50051")
             .tls_config(tls)?
             .tcp_nodelay(true)
             .http2_keep_alive_interval(Duration::from_secs(15))
@@ -78,7 +78,7 @@ Non-custodial, TLS-encrypted gRPC transaction routing gateway hosted in New York
 
         let response = client
             .submit_bundle(BundleRequest {
-                api_key: "YOUR_SOLEXEC_API_KEY".to_string(),
+                api_key: "YOUR_YITZZ_API_KEY".to_string(),
                 signed_transactions: vec![signed_tx_wire_bytes],
                 tip_lamports: 10_000,
                 target_region: "race".to_string(),
@@ -103,7 +103,7 @@ Non-custodial, TLS-encrypted gRPC transaction routing gateway hosted in New York
     import execution_gateway_pb2_grpc as pb_grpc
 
     credentials = grpc.ssl_channel_credentials()
-    channel = grpc.secure_channel("ny.solexec.xyz:50051", credentials)
+    channel = grpc.secure_channel("ny.yitzz.com:50051", credentials)
     stub = pb_grpc.ExecutionGatewayStub(channel)
 
     # Raw serialized bytes of locally signed Solana transaction(s)
@@ -111,7 +111,7 @@ Non-custodial, TLS-encrypted gRPC transaction routing gateway hosted in New York
 
     response = stub.SubmitBundle(
         pb.BundleRequest(
-            api_key="YOUR_SOLEXEC_API_KEY",
+            api_key="YOUR_YITZZ_API_KEY",
             signed_transactions=[signed_tx_wire_bytes],
             tip_lamports=10_000,
             target_region="race",
@@ -126,11 +126,11 @@ Non-custodial, TLS-encrypted gRPC transaction routing gateway hosted in New York
 
 ## Standalone A/B Latency Benchmark (`benchmark/`)
 
-Test SolExec's global multi-region gRPC dispatch against standard JSON-RPC submission using a throwaway burner wallet (`0.005–0.01 SOL`):
+Test Yitzz's global multi-region gRPC dispatch against standard JSON-RPC submission using a throwaway burner wallet (`0.005–0.01 SOL`):
 
     cd benchmark
     solana-keygen new --no-bip39-passphrase -o /tmp/burner.json
-    SOLEXEC_API_KEY="YOUR_SOLEXEC_API_KEY" \
+    YITZZ_API_KEY="YOUR_YITZZ_API_KEY" \
     BURNER_KEYPAIR="/tmp/burner.json" \
     TRIALS=5 \
     TIP_LAMPORTS=10000 \
@@ -150,6 +150,6 @@ Test SolExec's global multi-region gRPC dispatch against standard JSON-RPC submi
 
 ## Operator & Legal Disclosures
 
-- **Operator:** SolExec Infrastructure · Philadelphia, PA, United States · Support: `support@solexec.xyz`
-- **Policies:** [Terms of Service & Billing Policy](https://solexec.xyz/terms) · [Privacy Policy](https://solexec.xyz/privacy)
-- **Non-Affiliation Disclaimer:** SolExec is an independent software infrastructure provider and is not affiliated with, endorsed by, or sponsored by the Solana Foundation, Solana Labs, or Jito Labs.
+- **Operator:** Yitzz Infrastructure · Philadelphia, PA, United States · Support: `support@yitzz.com`
+- **Policies:** [Terms of Service & Billing Policy](https://yitzz.com/terms) · [Privacy Policy](https://yitzz.com/privacy)
+- **Non-Affiliation Disclaimer:** Yitzz is an independent software infrastructure provider and is not affiliated with, endorsed by, or sponsored by the Solana Foundation, Solana Labs, or Jito Labs.

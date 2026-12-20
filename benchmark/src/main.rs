@@ -47,7 +47,7 @@ fn build_tip_tx(payer: &Keypair, blockhash: Hash, tip_lamports: u64, trial: usiz
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let api_key = env::var("SOLEXEC_API_KEY").context("Set SOLEXEC_API_KEY")?;
+    let api_key = env::var("YITZZ_API_KEY").context("Set YITZZ_API_KEY")?;
     let keypair_path = env::var("BURNER_KEYPAIR").context("Set BURNER_KEYPAIR (use a 0.01 SOL burner wallet)")?;
     let rpc_url = env::var("SOLANA_RPC_URL").unwrap_or_else(|_| "https://api.mainnet-beta.solana.com".into());
     let trials: usize = env::var("TRIALS").unwrap_or_else(|_| "5".into()).parse()?;
@@ -58,13 +58,13 @@ async fn main() -> Result<()> {
     let rpc = RpcClient::new_with_commitment(rpc_url, CommitmentConfig::confirmed());
     let http = reqwest::Client::new();
 
-    let tls = ClientTlsConfig::new().with_native_roots().domain_name("ny.solexec.xyz");
-    let channel = Channel::from_static("https://ny.solexec.xyz:50051")
+    let tls = ClientTlsConfig::new().with_native_roots().domain_name("ny.yitzz.com");
+    let channel = Channel::from_static("https://ny.yitzz.com:50051")
         .tls_config(tls)?
         .connect()
         .await
-        .context("Failed to connect to SolExec NY gRPC")?;
-    let mut solexec = ExecutionGatewayClient::new(channel);
+        .context("Failed to connect to Yitzz NY gRPC")?;
+    let mut yitzz = ExecutionGatewayClient::new(channel);
 
     println!("Running {} paced A/B trials | Tip: {} lamports | Burner: {}\n", trials, tip_lamports, payer.pubkey());
 
@@ -87,10 +87,10 @@ async fn main() -> Result<()> {
 
         tokio::time::sleep(Duration::from_millis(1500)).await;
 
-        // 2. SolExec Global Multi-Region gRPC
+        // 2. Yitzz Global Multi-Region gRPC
         let sol_tx = build_tip_tx(&payer, blockhash, tip_lamports, i * 2 + 1)?;
         let t1 = Instant::now();
-        let resp = solexec
+        let resp = yitzz
             .submit_bundle(BundleRequest {
                 api_key: api_key.clone(),
                 signed_transactions: vec![sol_tx],
@@ -102,7 +102,7 @@ async fn main() -> Result<()> {
         let sol_ack_ms = t1.elapsed().as_secs_f64() * 1000.0;
 
         println!(
-            "Trial #{:02} (slot {}) | Direct Jito ack: {:6.2}ms ({}) | SolExec ack: {:6.2}ms (internal: {}us, accepted: {}, id: {})",
+            "Trial #{:02} (slot {}) | Direct Jito ack: {:6.2}ms ({}) | Yitzz ack: {:6.2}ms (internal: {}us, accepted: {}, id: {})",
             i + 1,
             sent_slot,
             jito_ack_ms,
