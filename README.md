@@ -1,155 +1,80 @@
-# Yitzz Solana gRPC Gateway SDK
+# Yitzz: Solana data streams and a free transaction relay
 
-Non-custodial, TLS-encrypted gRPC transaction routing gateway hosted in New York (`ny.yitzz.com:50051`) for low-latency multi-region submission across 6 endpoints (`ny`, `slc`, `amsterdam`, `frankfurt`, `tokyo`, `global`, or concurrent `race` fan-out).
+Code examples for [Yitzz](https://yitzz.com), Solana infrastructure for developers.
 
-- **Self-Serve API Keys & Fixed SOL Plans:** [https://yitzz.com](https://yitzz.com)
-- **Support:** `support@yitzz.com`
-
-## Architecture & Security Model
-
-- **Endpoint:** `https://ny.yitzz.com:50051` (TLS 1.3 via Let's Encrypt / WebPKI)
-- **Non-Custodial:** Clients sign all Solana transactions locally. Private keys never leave your infrastructure; only raw signed transaction wire bytes are transmitted over gRPC.
-- **Tip Requirement:** Include a transfer of at least 1,000 lamports (10,000+ recommended) to a compatible mainnet tip account inside your bundle payload.
-
-## Dedicated Throughput Tiers (Fixed 30-Day SOL Plans)
-
-| Plan | Rate Cap | Routing | 30-Day Price |
+| Service | What it does | Address | Status |
 | :--- | :--- | :--- | :--- |
-| **Starter** | 50 req/s | 6-region Jito-compatible block engine routing | **2.5 SOL** |
-| **Pro** | 150 req/s | 6-region multi-endpoint dispatch + burst headroom | **5.0 SOL** |
-| **Enterprise** | 500 req/s | High-concurrency multi-service production routing | **8.5 SOL** |
+| **Stream** | Live accounts, transactions, blocks and slots over Yellowstone-compatible gRPC, from a bare-metal server in Frankfurt | `https://fra.yitzz.com:443` | Early access, [join the list](https://yitzz.com) |
+| **Free Relay** | Sends your pre-signed transactions as bundles to 6 Jito block engine regions | `https://ny.yitzz.com:50051` | Live, [get a free key](https://yitzz.com) |
 
-## Protobuf Contract (`proto/execution_gateway.proto`)
+Current plans and prices are always on [yitzz.com](https://yitzz.com).
 
-    syntax = "proto3";
+## Stream
 
-    package execution_gateway;
+Stream works with standard Yellowstone gRPC clients. Set two things:
 
-    service ExecutionGateway {
-      // Clients submit pre-signed raw transaction payloads for low-latency multi-region gRPC dispatch
-      rpc SubmitBundle (BundleRequest) returns (BundleResponse);
-    }
+- **Endpoint:** `https://fra.yitzz.com:443`
+- **`x-token`:** your Yitzz Stream key
 
-    message BundleRequest {
-      string api_key = 1;
-      repeated bytes signed_transactions = 2;
-      uint64 tip_lamports = 3;
-      string target_region = 4; // "race" (6-region fan-out) or "ny", "slc", "amsterdam", "frankfurt", "tokyo", "global"
-    }
+The server runs Yellowstone gRPC 18.0.2.
 
-    message BundleResponse {
-      bool accepted = 1;
-      string bundle_id = 2;
-      uint64 internal_latency_micros = 3;
-      string status_message = 4;
-    }
+### Python quickstart
 
-## Rust Client Example (`tonic` + `webpki-roots`)
+```bash
+cd examples
+pip install -r requirements.txt
+./get_protos.sh
+YITZZ_STREAM_KEY="your key" python stream.py
+```
 
-    use std::time::Duration;
-    use tonic::transport::{Channel, ClientTlsConfig};
-    use pb::execution_gateway_client::ExecutionGatewayClient;
-    use pb::BundleRequest;
+`stream.py` prints each new slot. Add `--transactions` to print the signature of every successful non-vote transaction.
 
-    pub mod pb {
-        tonic::include_proto!("execution_gateway");
-    }
+### Rust
 
-    #[tokio::main]
-    async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+Use the official [`yellowstone-grpc-client`](https://github.com/rpcpool/yellowstone-grpc) with the endpoint and `x-token` above.
 
-        let tls = ClientTlsConfig::new()
-            .with_webpki_roots()
-            .domain_name("ny.yitzz.com");
+### Good to know
 
-        let channel = Channel::from_static("https://ny.yitzz.com:50051")
-            .tls_config(tls)?
-            .tcp_nodelay(true)
-            .http2_keep_alive_interval(Duration::from_secs(15))
-            .keep_alive_while_idle(true)
-            .connect()
-            .await?;
+- Each plan allows a set number of streams at the same time. One `Subscribe` call is one stream, and it can carry several filters.
+- Ask only for what you need. Filters by program or account use far less bandwidth than full blocks.
+- Always reconnect when a stream ends, waiting a little longer after each failed try.
 
-        let mut client = ExecutionGatewayClient::new(channel);
+| gRPC status | Meaning | What to do |
+| :--- | :--- | :--- |
+| `UNAUTHENTICATED` | The key is missing, wrong, expired or revoked | Check the key, don't keep retrying |
+| `RESOURCE_EXHAUSTED` | Your plan's stream limit is reached | Close a stream |
+| `UNAVAILABLE` | The stream service is restarting | Wait, then reconnect |
 
-        // Replace with raw bincode-serialized wire bytes of your locally signed Solana transaction(s)
-        let signed_tx_wire_bytes: Vec<u8> = vec![];
+## Free Relay
 
-        let response = client
-            .submit_bundle(BundleRequest {
-                api_key: "YOUR_YITZZ_API_KEY".to_string(),
-                signed_transactions: vec![signed_tx_wire_bytes],
-                tip_lamports: 10_000,
-                target_region: "race".to_string(),
-            })
-            .await?
-            .into_inner();
+You sign transactions on your own machine and send only the signed bytes. Yitzz never asks for a private key. Free keys last 7 days and allow 5 requests per second.
 
-        println!(
-            "accepted={} bundle_id={} gateway_micros={} status={}",
-            response.accepted,
-            response.bundle_id,
-            response.internal_latency_micros,
-            response.status_message
-        );
-        Ok(())
-    }
+```bash
+cd examples
+pip install -r requirements.txt
+./get_protos.sh
+YITZZ_RELAY_KEY="your key" python relay.py signed_transaction.bin
+```
 
-## Python Client Example (`grpcio`)
+- **Tip:** Jito requires a tip of at least 1,000 lamports, paid by a transfer inside your own transactions. `tip_lamports` is only a note for the relay's records and doesn't pay anything.
+- **Region:** `race` sends to all regions at once. You can also pick `ny`, `slc`, `amsterdam`, `frankfurt`, `tokyo` or `global`. Any other value uses `global`.
+- **Accepted is not landed.** `accepted` means a block engine took the bundle. Check the chain to see whether it landed.
+- **Reuse one connection.** Opening a new one for every request is slower.
 
-    import grpc
-    import execution_gateway_pb2 as pb
-    import execution_gateway_pb2_grpc as pb_grpc
+| gRPC status | Meaning |
+| :--- | :--- |
+| `UNAUTHENTICATED` | The key is not known |
+| `PERMISSION_DENIED` | The key has expired or is inactive |
+| `RESOURCE_EXHAUSTED` | Too many requests per second |
+| `INVALID_ARGUMENT` | No signed transaction was sent |
 
-    credentials = grpc.ssl_channel_credentials()
-    channel = grpc.secure_channel("ny.yitzz.com:50051", credentials)
-    stub = pb_grpc.ExecutionGatewayStub(channel)
+If the block engines turn a bundle down, the call still succeeds, with `accepted` set to `false` and the reason in `status_message`.
 
-    # Raw serialized bytes of locally signed Solana transaction(s)
-    signed_tx_wire_bytes = b""
+The API is defined in [`proto/execution_gateway.proto`](proto/execution_gateway.proto).
 
-    response = stub.SubmitBundle(
-        pb.BundleRequest(
-            api_key="YOUR_YITZZ_API_KEY",
-            signed_transactions=[signed_tx_wire_bytes],
-            tip_lamports=10_000,
-            target_region="race",
-        ),
-        timeout=2.0,
-    )
+## Support and legal
 
-    print(
-        f"accepted={response.accepted} bundle_id={response.bundle_id} "
-        f"gateway_micros={response.internal_latency_micros} status={response.status_message}"
-    )
-
-## Standalone A/B Latency Benchmark (`benchmark/`)
-
-Test Yitzz's global multi-region gRPC dispatch against standard JSON-RPC submission using a throwaway burner wallet (`0.005–0.01 SOL`):
-
-    cd benchmark
-    solana-keygen new --no-bip39-passphrase -o /tmp/burner.json
-    YITZZ_API_KEY="YOUR_YITZZ_API_KEY" \
-    BURNER_KEYPAIR="/tmp/burner.json" \
-    TRIALS=5 \
-    TIP_LAMPORTS=10000 \
-    cargo run --release
-
-- **Paced & Safe:** Alternates distinct signed tip transactions with a 1.5s interval to avoid duplicate-signature collisions and `429` bursts.
-- **Strictly Non-Custodial:** Signs locally via `solana-sdk`; private keys never leave your machine.
-
-## Production gRPC Integration Best Practices
-
-- **Reuse a Single `Channel` (`ExecutionGatewayClient` is cheap to `.clone()`):** Never open a new TLS 1.3 handshake per request. Build one `Channel` at startup with `.tcp_nodelay(true)`, `.http2_keep_alive_interval(Duration::from_secs(15))`, and `.keep_alive_while_idle(true)` so HTTP/2 streams stay warm between bursts.
-- **Concurrent Fan-Out:** Clone `ExecutionGatewayClient<Channel>` across `tokio::spawn` tasks to multiplex concurrent `SubmitBundle` calls over a single HTTP/2 connection.
-- **gRPC Status Codes:**
-  - `UNAUTHENTICATED`: Missing, invalid, or expired `api_key`.
-  - `RESOURCE_EXHAUSTED`: Exceeded subscribed tier rate cap (`50 req/s` Starter, `150 req/s` Pro, `500 req/s` Enterprise).
-  - `INVALID_ARGUMENT`: Empty `signed_transactions` payload or unsupported `target_region`.
-
-## Operator & Legal Disclosures
-
-- **Operator:** Yitzz Infrastructure · Philadelphia, PA, United States · Support: `support@yitzz.com`
-- **Policies:** [Terms of Service & Billing Policy](https://yitzz.com/terms) · [Privacy Policy](https://yitzz.com/privacy)
-- **Non-Affiliation Disclaimer:** Yitzz is an independent software infrastructure provider and is not affiliated with, endorsed by, or sponsored by the Solana Foundation, Solana Labs, or Jito Labs.
+- Support: `support@yitzz.com`
+- [Terms](https://yitzz.com/terms) · [Privacy](https://yitzz.com/privacy)
+- Yitzz is independent, and is not affiliated with or endorsed by the Solana Foundation, Solana Labs, Jito Labs or Triton One.
+- The code in this repository is under the [MIT License](LICENSE).

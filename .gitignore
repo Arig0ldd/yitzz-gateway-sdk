@@ -1,3 +1,4 @@
-/target
-**/target
-*.json
+__pycache__/
+examples/*_pb2.py
+examples/*_pb2_grpc.py
+examples/*.proto
