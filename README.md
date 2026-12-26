@@ -4,7 +4,7 @@ Code examples for [Yitzz](https://yitzz.com), Solana infrastructure for develope
 
 | Service | What it does | Address | Status |
 | :--- | :--- | :--- | :--- |
-| **Stream** | Live accounts, transactions, blocks and slots over Yellowstone-compatible gRPC, from a bare-metal server in Frankfurt | `https://fra.yitzz.com:443` | Early access, [join the list](https://yitzz.com) |
+| **Stream** | Live accounts, transactions, blocks and slots over Yellowstone-compatible gRPC, from a bare-metal server in Frankfurt | `https://fra.yitzz.com:443` | Live, [try it free for 1 hour](https://yitzz.com/#trial) |
 | **Free Relay** | Sends your pre-signed transactions as bundles to 6 Jito block engine regions | `https://ny.yitzz.com:50051` | Live, [get a free key](https://yitzz.com) |
 
 Current plans and prices are always on [yitzz.com](https://yitzz.com).
