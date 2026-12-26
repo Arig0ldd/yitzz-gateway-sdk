@@ -38,12 +38,14 @@ Use the official [`yellowstone-grpc-client`](https://github.com/rpcpool/yellowst
 - Each plan allows a set number of streams at the same time. One `Subscribe` call is one stream, and it can carry several filters.
 - Ask only for what you need. Filters by program or account use far less bandwidth than full blocks.
 - Always reconnect when a stream ends, waiting a little longer after each failed try.
+- After a short disconnect, set `from_slot` to the last slot you saw and you get what you missed, then live data. We keep the last 300 slots, about a minute. Some updates can repeat, and `stream.py` does this for you.
 
 | gRPC status | Meaning | What to do |
 | :--- | :--- | :--- |
 | `UNAUTHENTICATED` | The key is missing, wrong, expired or revoked | Check the key, don't keep retrying |
 | `RESOURCE_EXHAUSTED` | Your plan's stream limit is reached | Close a stream |
 | `UNAVAILABLE` | The stream service is restarting | Wait, then reconnect |
+| `OUT_OF_RANGE` | `from_slot` is older than what we keep | Reconnect without `from_slot` |
 
 ## Free Relay
 
